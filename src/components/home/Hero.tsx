@@ -1,17 +1,48 @@
-import type { ReactElement } from "react";
+import type { ReactElement, RefObject } from "react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { GAMES } from "../../data/games";
 import { LifeEngine, type LifeState } from "../../engine/LifeEngine";
 import "./Hero.css";
 
-const DEMO_ROWS = 16;
-const DEMO_COLS = 12;
 const DEMO_SPEED_MS = 260;
+const CELL_PX = 16;
+const GAP_PX = 2;
+const MIN_DIM = 6;
+
+interface Dims {
+  rows: number;
+  cols: number;
+}
+
+/** Fits whole cells into the space the frame really has, so the grid can never spill out of it. */
+function useFittedGrid(ref: RefObject<HTMLDivElement | null>): Dims | null {
+  const [dims, setDims] = useState<Dims | null>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = (): void => {
+      const style = getComputedStyle(el);
+      const w = el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const h = el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+      const cols = Math.max(MIN_DIM, Math.floor((w + GAP_PX) / (CELL_PX + GAP_PX)));
+      const rows = Math.max(MIN_DIM, Math.floor((h + GAP_PX) / (CELL_PX + GAP_PX)));
+      setDims((prev) => (prev && prev.cols === cols && prev.rows === rows ? prev : { rows, cols }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+
+  return dims;
+}
 
 export function Hero(): ReactElement {
   const navigate = useNavigate();
-  const engineRef = useRef<LifeEngine | null>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  const dims = useFittedGrid(bodyRef);
   const [demoState, setDemoState] = useState<LifeState | null>(null);
 
   const handleSurpriseMe = useCallback(() => {
@@ -20,8 +51,8 @@ export function Hero(): ReactElement {
   }, [navigate]);
 
   useEffect(() => {
-    const engine = new LifeEngine(DEMO_ROWS, DEMO_COLS);
-    engineRef.current = engine;
+    if (!dims) return;
+    const engine = new LifeEngine(dims.rows, dims.cols);
     engine.setSpeed(DEMO_SPEED_MS);
 
     const unsubscribe = engine.subscribe(setDemoState);
@@ -40,7 +71,7 @@ export function Hero(): ReactElement {
       unsubscribe();
       engine.destroy();
     };
-  }, []);
+  }, [dims]);
 
   return (
     <header className="hero">
@@ -81,13 +112,20 @@ export function Hero(): ReactElement {
                 <span className="hero-screen-label">abyssal-bloom.demo</span>
               </div>
 
-              <div
-                className="hero-screen-grid"
-                style={{ gridTemplateColumns: `repeat(${DEMO_COLS}, 1fr)` }}
-              >
-                {demoState?.grid.flat().map((cell, index) => (
-                  <span key={index} className={`hero-cell${cell ? " alive" : ""}`} />
-                ))}
+              <div className="hero-screen-body" ref={bodyRef}>
+                {dims && demoState && demoState.cols === dims.cols && demoState.rows === dims.rows ? (
+                  <div
+                    className="hero-screen-grid"
+                    style={{
+                      gridTemplateColumns: `repeat(${dims.cols}, ${CELL_PX}px)`,
+                      gridTemplateRows: `repeat(${dims.rows}, ${CELL_PX}px)`,
+                    }}
+                  >
+                    {demoState.grid.flat().map((cell, index) => (
+                      <span key={index} className={`hero-cell${cell ? " alive" : ""}`} />
+                    ))}
+                  </div>
+                ) : null}
               </div>
 
               <div className="hero-screen-caption">

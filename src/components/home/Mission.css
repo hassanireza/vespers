@@ -1,26 +1,26 @@
 .bottom-panel {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 24px;
-  padding: 50px 0 100px;
+  gap: var(--space-4);
+  padding-block: var(--space-5) var(--space-7);
 }
 
 .panel-card {
   background: linear-gradient(180deg, rgba(233, 228, 216, 0.04), rgba(233, 228, 216, 0.015));
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  padding: 44px;
+  padding: var(--space-6);
 }
 
 .panel-card span {
   color: var(--color-text-faint);
   letter-spacing: 2.5px;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
 .panel-card h3 {
-  margin-top: 18px;
+  margin-top: var(--space-3);
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
@@ -30,7 +30,7 @@
 }
 
 .panel-card p {
-  margin-top: 20px;
+  margin-top: var(--space-3);
   color: var(--color-text-dim);
   line-height: 1.85;
 }
@@ -38,5 +38,9 @@
 @media (max-width: 860px) {
   .bottom-panel {
     grid-template-columns: 1fr;
+  }
+
+  .panel-card {
+    padding: var(--space-5);
   }
 }
