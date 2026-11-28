@@ -46,6 +46,7 @@ export class TicTacToeEngine extends GameEngine<TicTacToeState> {
   private wins = 0;
   private losses = 0;
   private draws = 0;
+  private thinkTimer: number | null = null;
 
   public getState(): TicTacToeState {
     return {
@@ -68,6 +69,7 @@ export class TicTacToeEngine extends GameEngine<TicTacToeState> {
   }
 
   public reset(): void {
+    this.cancelThinking();
     this.board = Array(9).fill(null);
     this.winner = null;
     this.winningLine = null;
@@ -112,7 +114,7 @@ export class TicTacToeEngine extends GameEngine<TicTacToeState> {
     this.turn = this.ai;
     this.emit();
 
-    window.setTimeout(() => this.playAiMove(), 380);
+    this.thinkTimer = window.setTimeout(() => this.playAiMove(), 380);
   }
 
   private applyMove(index: number, player: Player): void {
@@ -135,8 +137,21 @@ export class TicTacToeEngine extends GameEngine<TicTacToeState> {
     }
   }
 
+  private cancelThinking(): void {
+    if (this.thinkTimer !== null) {
+      window.clearTimeout(this.thinkTimer);
+      this.thinkTimer = null;
+    }
+  }
+
+  public destroy(): void {
+    this.cancelThinking();
+    super.destroy();
+  }
+
   private playAiMove(): void {
-    if (this.winner) return;
+    this.thinkTimer = null;
+    if (this.winner || this.turn !== this.ai) return;
 
     const index = this.pickAiMove();
     this.applyMove(index, this.ai);
