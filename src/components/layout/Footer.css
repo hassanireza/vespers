@@ -3,12 +3,14 @@ footer.footer {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  padding: 40px clamp(20px, 6vw, 96px) 48px;
-  margin-top: 64px;
+  gap: var(--space-3) var(--space-5);
+  padding-top: var(--space-6);
+  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
+  padding-inline: max(var(--gutter), var(--safe-left)) max(var(--gutter), var(--safe-right));
+  margin-top: var(--space-7);
   border-top: 1px solid var(--color-border);
   color: var(--color-text-faint);
-  font-size: 0.82rem;
+  font-size: 0.85rem;
   letter-spacing: 0.4px;
 }
 
@@ -19,5 +21,5 @@ footer.footer {
 }
 
 .footer-credit svg {
-  opacity: 0.7;
+  opacity: 0.8;
 }
