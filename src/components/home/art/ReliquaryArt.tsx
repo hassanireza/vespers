@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { useId } from "react";
+import { PIECE_COLORS } from "../../../theme/palette";
 
 interface ReliquaryArtProps {
   /** When true the T-piece falls and locks on a loop; otherwise a still frame is shown. */
@@ -12,16 +13,7 @@ const CELL = 10;
 const INSET = 0.6;
 const SIZE = CELL - INSET * 2;
 
-/** Mirrors the tetromino palette in TetrisEngine so the art matches the game. */
-const PALETTE: Record<string, string> = {
-  I: "#b9b3a4",
-  J: "#7c6a5a",
-  L: "#4f6b73",
-  O: "#a8926a",
-  S: "#6b7f6a",
-  T: "#8a7550",
-  Z: "#5c4a3f",
-};
+const PALETTE: Record<string, string> = PIECE_COLORS;
 
 /** Settled layers, bottom five rows plus the crest. No row is complete: nothing is cleared. */
 const STACK: { row: number; cells: string }[] = [

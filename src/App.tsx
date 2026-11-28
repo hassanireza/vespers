@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { Routes, Route } from "react-router-dom";
 import { Navbar } from "./components/layout/Navbar";
 import { Footer } from "./components/layout/Footer";
+import { ScrollManager } from "./components/layout/ScrollManager";
 import { HomePage } from "./pages/HomePage";
 import { NeonBlocksPage } from "./pages/NeonBlocksPage";
 import { TicTacToePage } from "./pages/TicTacToePage";
@@ -19,6 +20,7 @@ export function App(): ReactElement {
       <div className="noise-layer" aria-hidden="true" />
       <div className="vignette" aria-hidden="true" />
 
+      <ScrollManager />
       <Navbar />
 
       <div id="main-content">

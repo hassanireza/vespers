@@ -1,256 +1,180 @@
 import { GameEngine } from "./GameEngine";
-import { SoundManager } from "./SoundManager";
+import type { SoundManager } from "./SoundManager";
+import { PIECE_COLORS, type PieceKind } from "../theme/palette";
+import { analyze, evaluate, planFor, quality, type Plan } from "./tetris/analysis";
+import {
+  AdaptiveDirector,
+  loadProfile,
+  rankOf,
+  saveProfile,
+  type FlowState,
+  type Mode,
+  type Profile,
+} from "./tetris/director";
+import { PieceGenerator, type Rand } from "./tetris/generator";
+import {
+  COLS,
+  KINDS,
+  ROWS,
+  SHAPES,
+  clearFullRows,
+  cloneShape,
+  collides,
+  createBoard,
+  dropDistance,
+  merge,
+  rotateCW,
+  type Board,
+  type Shape,
+} from "./tetris/pieces";
 
-export const TETRIS_ROWS = 20;
-export const TETRIS_COLS = 10;
-
-export type Board = number[][];
-export type Shape = number[][];
-
-export interface TetrominoDefinition {
-  shape: Shape;
-  color: string;
-}
+export const TETRIS_ROWS = ROWS;
+export const TETRIS_COLS = COLS;
+export type { Board, Shape, FlowState, Mode };
 
 export interface ActivePiece {
   shape: Shape;
   color: string;
   x: number;
   y: number;
+  /** Index into KINDS. The board stores typeIndex + 1. */
   typeIndex: number;
 }
 
 export interface TetrisState {
   board: Board;
   current: ActivePiece;
+  /** First of the upcoming pieces. */
   next: ActivePiece;
+  /** Upcoming pieces actually shown; shorter as the player's skill grows. */
+  queue: ActivePiece[];
   hold: ActivePiece | null;
   canHold: boolean;
+  ghostY: number;
   score: number;
   lines: number;
+  /** Live difficulty, 1 and up. Moves both ways with how you play. */
   level: number;
   gameOver: boolean;
   paused: boolean;
+  flow: FlowState;
+  mode: Mode;
+  rating: number;
+  rank: number;
+  tier: string;
+  /** 0 to 1 progress to the next rank. */
+  rankProgress: number;
+  /** Experience earned in this game. */
+  gameXp: number;
+  games: number;
+  best: number;
 }
 
-const PIECES: TetrominoDefinition[] = [
-  { shape: [[1, 1, 1, 1]], color: "#b9b3a4" },
-  {
-    shape: [
-      [2, 0, 0],
-      [2, 2, 2],
-    ],
-    color: "#7c6a5a",
-  },
-  {
-    shape: [
-      [0, 0, 3],
-      [3, 3, 3],
-    ],
-    color: "#4f6b73",
-  },
-  {
-    shape: [
-      [4, 4],
-      [4, 4],
-    ],
-    color: "#a8926a",
-  },
-  {
-    shape: [
-      [0, 5, 5],
-      [5, 5, 0],
-    ],
-    color: "#6b7f6a",
-  },
-  {
-    shape: [
-      [0, 6, 0],
-      [6, 6, 6],
-    ],
-    color: "#8a7550",
-  },
-  {
-    shape: [
-      [7, 7, 0],
-      [0, 7, 7],
-    ],
-    color: "#5c4a3f",
-  },
-];
+const LINES_POINTS = [0, 100, 300, 500, 800];
+const MAX_LOCK_RESETS = 12;
+const KICKS = [0, -1, 1, -2, 2];
+const MAX_FRAME_MS = 100;
 
-const LINES_PER_LEVEL = 10;
-const BASE_DROP_MS = 750;
-const MIN_DROP_MS = 120;
-
-function createEmptyBoard(): Board {
-  return Array.from({ length: TETRIS_ROWS }, () => Array(TETRIS_COLS).fill(0));
+export interface TetrisOptions {
+  rand?: Rand;
+  /** Start from this profile instead of reading storage (used by tests and simulations). */
+  profile?: Profile;
+  persist?: boolean;
 }
 
-function rotateShape(shape: Shape): Shape {
-  const rows = shape.length;
-  const cols = shape[0].length;
-  const rotated: Shape = Array.from({ length: cols }, () => Array(rows).fill(0));
-
-  for (let r = 0; r < rows; r += 1) {
-    for (let c = 0; c < cols; c += 1) {
-      rotated[c][rows - 1 - r] = shape[r][c];
-    }
-  }
-
-  return rotated;
+function makePiece(kind: PieceKind): ActivePiece {
+  const shape = cloneShape(SHAPES[kind]);
+  return {
+    shape,
+    color: PIECE_COLORS[kind],
+    x: Math.floor(COLS / 2) - Math.ceil(shape[0]!.length / 2),
+    y: 0,
+    typeIndex: KINDS.indexOf(kind),
+  };
 }
 
 export class TetrisEngine extends GameEngine<TetrisState> {
-  private board: Board = createEmptyBoard();
+  private board: Board = createBoard();
   private current: ActivePiece;
-  private next: ActivePiece;
+  private upcoming: PieceKind[] = [];
   private hold: ActivePiece | null = null;
   private canHold = true;
   private score = 0;
   private lines = 0;
-  private level = 1;
   private gameOver = false;
   private paused = false;
-  private dropTimer: number | null = null;
-  private lastDrop = 0;
-  private readonly sound: SoundManager;
+  private gameXp = 0;
 
-  constructor(sound: SoundManager) {
+  private raf: number | null = null;
+  private lastFrame = 0;
+  private gravityAcc = 0;
+  private lockTimer = 0;
+  private lockResets = 0;
+  private lowestY = 0;
+  private plan: Plan = { best: 0, worst: 0 };
+
+  private readonly sound: Pick<SoundManager, "beep">;
+  private readonly director: AdaptiveDirector;
+  private readonly generator: PieceGenerator;
+  private readonly persist: boolean;
+
+  constructor(sound: Pick<SoundManager, "beep">, options: TetrisOptions = {}) {
     super();
     this.sound = sound;
-    this.current = this.spawnPiece();
-    this.next = this.spawnPiece();
+    this.persist = options.persist ?? true;
+    this.director = new AdaptiveDirector(options.profile ?? (this.persist ? loadProfile() : loadFresh()));
+    this.generator = new PieceGenerator(options.rand);
+    this.director.newGame();
+    this.fillQueue();
+    this.current = this.takeNext();
+    this.afterSpawn();
   }
 
-  private spawnPiece(): ActivePiece {
-    const typeIndex = Math.floor(Math.random() * PIECES.length);
-    const definition = PIECES[typeIndex];
-
-    return {
-      shape: definition.shape.map((row) => [...row]),
-      color: definition.color,
-      x: Math.floor(TETRIS_COLS / 2) - Math.ceil(definition.shape[0].length / 2),
-      y: 0,
-      typeIndex,
-    };
-  }
+  /* ------------------------------- public reads ------------------------------- */
 
   public getState(): TetrisState {
+    const d = this.director;
+    const { rank, tier, progress } = rankOf(d.profile.xp);
+    const queue = this.upcoming.slice(0, d.previewCount).map(makePiece);
     return {
       board: this.board.map((row) => [...row]),
-      current: { ...this.current, shape: this.current.shape.map((r) => [...r]) },
-      next: { ...this.next, shape: this.next.shape.map((r) => [...r]) },
-      hold: this.hold
-        ? { ...this.hold, shape: this.hold.shape.map((r) => [...r]) }
-        : null,
+      current: { ...this.current, shape: cloneShape(this.current.shape) },
+      next: queue[0]!,
+      queue,
+      hold: this.hold ? { ...this.hold, shape: cloneShape(this.hold.shape) } : null,
       canHold: this.canHold,
+      ghostY: this.current.y + dropDistance(this.board, this.current.shape, this.current.x, this.current.y),
       score: this.score,
       lines: this.lines,
-      level: this.level,
+      level: 1 + Math.round(d.level),
       gameOver: this.gameOver,
       paused: this.paused,
+      flow: d.flow,
+      mode: d.profile.mode,
+      rating: d.rating,
+      rank,
+      tier,
+      rankProgress: progress,
+      gameXp: this.gameXp,
+      games: d.profile.games,
+      best: d.profile.best,
     };
   }
 
-  private collides(xOffset: number, yOffset: number, shape: Shape): boolean {
-    for (let r = 0; r < shape.length; r += 1) {
-      for (let c = 0; c < shape[r].length; c += 1) {
-        if (!shape[r][c]) continue;
-
-        const newX = this.current.x + c + xOffset;
-        const newY = this.current.y + r + yOffset;
-
-        if (
-          newX < 0 ||
-          newX >= TETRIS_COLS ||
-          newY >= TETRIS_ROWS ||
-          (newY >= 0 && this.board[newY][newX])
-        ) {
-          return true;
-        }
-      }
-    }
-    return false;
+  /** Difficulty internals, exposed for tests and tuning. */
+  public inspect(): { level: number; skill: number; gravityMs: number; lockDelayMs: number; pressure: number; cleanRate: number } {
+    const d = this.director;
+    return { level: d.level, skill: d.skill, gravityMs: d.gravityMs, lockDelayMs: d.lockDelayMs, pressure: d.pressure, cleanRate: d.cleanRate };
   }
 
-  private merge(): void {
-    this.current.shape.forEach((row, r) => {
-      row.forEach((value, c) => {
-        if (value) {
-          this.board[this.current.y + r][this.current.x + c] = value;
-        }
-      });
-    });
-  }
-
-  private clearLines(): void {
-    let cleared = 0;
-
-    for (let r = TETRIS_ROWS - 1; r >= 0; r -= 1) {
-      if (this.board[r].every((cell) => cell !== 0)) {
-        this.board.splice(r, 1);
-        this.board.unshift(Array(TETRIS_COLS).fill(0));
-        cleared += 1;
-        r += 1;
-      }
-    }
-
-    if (cleared > 0) {
-      const points = [0, 100, 300, 500, 800][cleared] ?? cleared * 200;
-      this.score += points * this.level;
-      this.lines += cleared;
-      this.level = Math.floor(this.lines / LINES_PER_LEVEL) + 1;
-      this.sound.beep(220, 0.15);
-    }
-  }
-
-  private dropIntervalMs(): number {
-    return Math.max(MIN_DROP_MS, BASE_DROP_MS - (this.level - 1) * 60);
-  }
-
-  private lockPiece(): void {
-    this.merge();
-    this.sound.beep(320, 0.04);
-    this.clearLines();
-    this.current = this.next;
-    this.next = this.spawnPiece();
-    this.canHold = true;
-
-    if (this.collides(0, 0, this.current.shape)) {
-      this.gameOver = true;
-      this.running = false;
-      this.sound.beep(120, 0.4);
-    }
-  }
-
-  private tick = (): void => {
-    if (!this.running) return;
-
-    const now = performance.now();
-    if (now - this.lastDrop > this.dropIntervalMs()) {
-      if (!this.collides(0, 1, this.current.shape)) {
-        this.current.y += 1;
-      } else {
-        this.lockPiece();
-      }
-      this.lastDrop = now;
-      this.emit();
-    }
-
-    this.dropTimer = requestAnimationFrame(this.tick);
-  };
+  /* --------------------------------- lifecycle --------------------------------- */
 
   public start(): void {
-    if (this.gameOver) {
-      this.reset();
-    }
+    if (this.gameOver) this.reset();
     this.running = true;
     this.paused = false;
-    this.lastDrop = performance.now();
-    if (this.dropTimer === null) {
-      this.dropTimer = requestAnimationFrame(this.tick);
-    }
+    this.lastFrame = performance.now();
+    if (this.raf === null) this.raf = requestAnimationFrame(this.frame);
     this.emit();
   }
 
@@ -258,97 +182,234 @@ export class TetrisEngine extends GameEngine<TetrisState> {
     if (this.gameOver) return;
     this.paused = !this.paused;
     this.running = !this.paused;
-    if (this.running) {
-      this.lastDrop = performance.now();
-    }
+    this.lastFrame = performance.now();
     this.emit();
   }
 
   public stop(): void {
     super.stop();
-    if (this.dropTimer !== null) {
-      cancelAnimationFrame(this.dropTimer);
-      this.dropTimer = null;
+    if (this.raf !== null) {
+      cancelAnimationFrame(this.raf);
+      this.raf = null;
     }
+  }
+
+  public destroy(): void {
+    this.save();
+    super.destroy();
   }
 
   public reset(): void {
     this.stop();
-    this.board = createEmptyBoard();
-    this.current = this.spawnPiece();
-    this.next = this.spawnPiece();
+    this.board = createBoard();
     this.hold = null;
     this.canHold = true;
     this.score = 0;
     this.lines = 0;
-    this.level = 1;
+    this.gameXp = 0;
     this.gameOver = false;
     this.paused = false;
+    this.generator.reset();
+    this.director.newGame();
+    this.upcoming = [];
+    this.fillQueue();
+    this.current = this.takeNext();
+    this.afterSpawn();
+    this.start();
+  }
+
+  public setMode(mode: Mode): void {
+    this.director.setMode(mode);
+    this.save();
     this.emit();
   }
 
+  /* ------------------------------- simulation step ------------------------------- */
+
+  private frame = (now: number): void => {
+    this.raf = null;
+    if (!this.running) return;
+    const dt = Math.min(MAX_FRAME_MS, Math.max(0, now - this.lastFrame));
+    this.lastFrame = now;
+    this.update(dt);
+    if (this.running) this.raf = requestAnimationFrame(this.frame);
+  };
+
+  /** Advances gravity and the lock timer by dt milliseconds. Public so a test can drive it without a clock. */
+  public update(dt: number): void {
+    if (!this.running || this.paused || this.gameOver) return;
+    let changed = false;
+    const d = this.director;
+
+    if (this.isGrounded()) {
+      this.lockTimer += dt;
+      if (this.lockTimer >= d.lockDelayMs) {
+        this.lockPiece();
+        changed = true;
+      }
+    } else {
+      this.lockTimer = 0;
+      this.gravityAcc += dt;
+      const step = d.gravityMs;
+      while (this.gravityAcc >= step && !this.isGrounded()) {
+        this.gravityAcc -= step;
+        this.current.y += 1;
+        this.noteFall();
+        changed = true;
+      }
+      if (this.isGrounded()) this.gravityAcc = 0;
+    }
+    if (changed) this.emit();
+  }
+
+  private isGrounded(): boolean {
+    return collides(this.board, this.current.shape, this.current.x, this.current.y + 1);
+  }
+
+  private noteFall(): void {
+    if (this.current.y > this.lowestY) {
+      this.lowestY = this.current.y;
+      this.lockResets = 0;
+    }
+  }
+
+  private touched(): void {
+    if (this.isGrounded() && this.lockResets < MAX_LOCK_RESETS) {
+      this.lockTimer = 0;
+      this.lockResets += 1;
+    }
+  }
+
+  /* ---------------------------------- pieces ---------------------------------- */
+
+  private fillQueue(): void {
+    while (this.upcoming.length < 3) {
+      this.upcoming.push(this.generator.next(this.board, this.director.pressure));
+    }
+  }
+
+  private takeNext(): ActivePiece {
+    const kind = this.upcoming.shift()!;
+    this.fillQueue();
+    return makePiece(kind);
+  }
+
+  /** Called whenever a new piece becomes the current one. */
+  private afterSpawn(): void {
+    this.gravityAcc = 0;
+    this.lockTimer = 0;
+    this.lockResets = 0;
+    this.lowestY = this.current.y;
+    this.plan = planFor(this.board, this.current.shape);
+  }
+
+  private lockPiece(): void {
+    const piece = this.current;
+
+    // How good was this placement, against the best one that was on offer?
+    const trial = this.board.map((row) => [...row]);
+    merge(trial, piece.shape, piece.x, piece.y);
+    const trialLines = clearFullRows(trial);
+    const q = quality(this.plan, evaluate(trial, trialLines));
+
+    merge(this.board, piece.shape, piece.x, piece.y);
+    this.sound.beep(320, 0.04);
+    const cleared = clearFullRows(this.board);
+
+    if (cleared > 0) {
+      const points = LINES_POINTS[cleared] ?? cleared * 200;
+      this.score += points * (1 + Math.round(this.director.level));
+      this.lines += cleared;
+      this.sound.beep(220, 0.15);
+    }
+
+    this.gameXp += this.director.observe({ q, stackHeight: analyze(this.board).maxHeight }, cleared);
+
+    this.current = this.takeNext();
+    this.canHold = true;
+    this.afterSpawn();
+
+    if (collides(this.board, this.current.shape, this.current.x, this.current.y)) {
+      this.gameOver = true;
+      this.running = false;
+      this.sound.beep(120, 0.4);
+      this.director.endGame(this.score);
+      this.save();
+      this.stop();
+    } else if (this.director.profile.pieces % 10 === 0) {
+      this.save();
+    }
+  }
+
+  private save(): void {
+    if (this.persist) saveProfile(this.director.profile);
+  }
+
+  /* ---------------------------------- controls ---------------------------------- */
+
+  private live(): boolean {
+    return this.running && !this.paused && !this.gameOver;
+  }
+
   public move(direction: -1 | 1): void {
-    if (!this.running || this.paused) return;
-    if (!this.collides(direction, 0, this.current.shape)) {
+    if (!this.live()) return;
+    if (!collides(this.board, this.current.shape, this.current.x + direction, this.current.y)) {
       this.current.x += direction;
+      this.touched();
       this.emit();
     }
   }
 
   public softDrop(): void {
-    if (!this.running || this.paused) return;
-    if (!this.collides(0, 1, this.current.shape)) {
+    if (!this.live()) return;
+    if (!this.isGrounded()) {
       this.current.y += 1;
       this.score += 1;
+      this.noteFall();
+      this.gravityAcc = 0;
     } else {
       this.lockPiece();
     }
-    this.lastDrop = performance.now();
     this.emit();
   }
 
   public hardDrop(): void {
-    if (!this.running || this.paused) return;
-    let distance = 0;
-    while (!this.collides(0, 1, this.current.shape)) {
-      this.current.y += 1;
-      distance += 1;
-    }
+    if (!this.live()) return;
+    const distance = dropDistance(this.board, this.current.shape, this.current.x, this.current.y);
+    this.current.y += distance;
     this.score += distance * 2;
     this.lockPiece();
-    this.lastDrop = performance.now();
     this.emit();
   }
 
   public rotate(): void {
-    if (!this.running || this.paused) return;
-    const rotated = rotateShape(this.current.shape);
-    if (!this.collides(0, 0, rotated)) {
-      this.current.shape = rotated;
-      this.sound.beep(600, 0.05);
-      this.emit();
+    if (!this.live()) return;
+    const rotated = rotateCW(this.current.shape);
+    for (const kick of KICKS) {
+      if (!collides(this.board, rotated, this.current.x + kick, this.current.y)) {
+        this.current.shape = rotated;
+        this.current.x += kick;
+        this.sound.beep(600, 0.05);
+        this.touched();
+        this.emit();
+        return;
+      }
     }
   }
 
   public holdPiece(): void {
-    if (!this.running || this.paused || !this.canHold) return;
-
-    if (this.hold === null) {
-      this.hold = { ...this.current, x: 0, y: 0 };
-      this.current = this.next;
-      this.next = this.spawnPiece();
-    } else {
-      const swapped = this.hold;
-      this.hold = { ...this.current, x: 0, y: 0 };
-      this.current = {
-        ...swapped,
-        x: Math.floor(TETRIS_COLS / 2) - Math.ceil(swapped.shape[0].length / 2),
-        y: 0,
-      };
-    }
-
+    if (!this.live() || !this.canHold) return;
+    const stored = this.hold;
+    const outgoing = makePiece(KINDS[this.current.typeIndex]!);
+    this.hold = outgoing;
+    this.current = stored ? makePiece(KINDS[stored.typeIndex]!) : this.takeNext();
     this.canHold = false;
+    this.afterSpawn();
     this.sound.beep(480, 0.06);
     this.emit();
   }
+}
+
+function loadFresh(): Profile {
+  return { skill: 1.5, pieces: 0, games: 0, xp: 0, best: 0, mode: "measured" };
 }

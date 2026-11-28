@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { useEffect, useId, useState } from "react";
 import { useInterval } from "../../../hooks/useInterval";
+import { OGlyph, XGlyph } from "../../games/Marks";
 
 interface CovenantArtProps {
   /** When true the game plays itself out move by move; otherwise the finished board is shown. */
@@ -29,6 +30,7 @@ const PITCH = 32;
 const ORIGIN = 3.5;
 const CELL = 29;
 const CENTER = 18;
+const GLYPH = 19;
 
 function centerOf(cell: number): { cx: number; cy: number } {
   return { cx: CENTER + (cell % 3) * PITCH, cy: CENTER + Math.floor(cell / 3) * PITCH };
@@ -79,19 +81,14 @@ export function CovenantArt({ live }: CovenantArtProps): ReactElement {
         />
       ))}
 
-      <g filter={`url(#${glowId})`} fill="none" strokeLinecap="round">
+      <g filter={`url(#${glowId})`}>
         {MOVES.map(({ cell, mark }, index) => {
           const { cx, cy } = centerOf(cell);
           const className = `cv-mark cv-${mark.toLowerCase()}${index < shown ? " is-drawn" : ""}`;
 
-          return mark === "X" ? (
-            <g key={cell} className={className}>
-              <line pathLength="1" x1={cx - 7} y1={cy - 7} x2={cx + 7} y2={cy + 7} />
-              <line pathLength="1" x1={cx + 7} y1={cy - 7} x2={cx - 7} y2={cy + 7} />
-            </g>
-          ) : (
-            <g key={cell} className={className}>
-              <circle pathLength="1" cx={cx} cy={cy} r="8" />
+          return (
+            <g key={cell} className={className} transform={`translate(${cx - GLYPH / 2} ${cy - GLYPH / 2}) scale(${GLYPH / 64})`}>
+              {mark === "X" ? <XGlyph /> : <OGlyph />}
             </g>
           );
         })}

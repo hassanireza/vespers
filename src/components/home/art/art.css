@@ -68,7 +68,7 @@
 
 .specimen-label {
   margin-left: 8px;
-  font-size: 0.65rem;
+  font-size: 0.72rem;
   letter-spacing: 1px;
   color: var(--color-text-faint);
   text-transform: lowercase;
@@ -87,7 +87,7 @@
   gap: 12px;
   padding: 10px 14px;
   border-top: 1px solid var(--color-border);
-  font-size: 0.65rem;
+  font-size: 0.7rem;
   letter-spacing: 1.5px;
   text-transform: uppercase;
   color: var(--color-text-faint);
@@ -227,12 +227,10 @@
 
 .art-covenant.is-sealed .cv-seal {
   opacity: 0.75;
-  filter: drop-shadow(0 0 1.5px rgba(107, 127, 106, 0.9));
+  filter: drop-shadow(0 0 1.5px rgba(133, 185, 150, 0.9));
 }
 
-.cv-mark line,
-.cv-mark circle {
-  stroke-width: 1.15;
+.cv-mark .mark-stroke {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
   opacity: 0;
@@ -241,19 +239,27 @@
     opacity 0.35s ease;
 }
 
-.cv-mark.is-drawn line,
-.cv-mark.is-drawn circle {
+.cv-mark .mark-fill {
+  opacity: 0;
+  transition: opacity 0.4s ease 0.3s;
+}
+
+.cv-mark.is-drawn .mark-stroke {
   stroke-dashoffset: 0;
   opacity: 1;
 }
 
-/* Lifted tints of the in-game X and O so they hold on the dark ground. */
-.cv-x line {
-  stroke: #a08868;
+.cv-mark.is-drawn .mark-fill {
+  opacity: 1;
 }
 
-.cv-o circle {
-  stroke: #6f93a0;
+/* Same two hues as the game marks. */
+.cv-x {
+  color: var(--mark-x);
+}
+
+.cv-o {
+  color: var(--mark-o);
 }
 
 /* ------------------------------------------------------------------
@@ -264,12 +270,12 @@
 }
 
 .bl-alive {
-  fill: var(--accent-blue);
+  fill: var(--accent-teal);
   transition: opacity 0.38s ease-out;
 }
 
 .bl-rings circle {
-  stroke: rgba(79, 107, 115, 0.22);
+  stroke: rgba(111, 177, 190, 0.2);
   stroke-width: 0.4;
 }
 
@@ -280,8 +286,8 @@
     animation: none;
   }
 
-  .cv-mark line,
-  .cv-mark circle,
+  .cv-mark .mark-stroke,
+  .cv-mark .mark-fill,
   .cv-seal,
   .bl-alive {
     transition: none;

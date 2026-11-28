@@ -1,33 +1,58 @@
 :root {
-  
+  /* Ground: warm near-black, never pure black. */
   --color-bg: #08090a;
   --color-bg-alt: #0c0e0f;
-  --color-surface: rgba(233, 228, 216, 0.045);
-  --color-surface-strong: rgba(233, 228, 216, 0.09);
-  --color-border: rgba(233, 228, 216, 0.1);
-  --color-border-strong: rgba(233, 228, 216, 0.2);
+  --color-surface: rgba(233, 228, 216, 0.05);
+  --color-surface-strong: rgba(233, 228, 216, 0.1);
+  --color-border: rgba(233, 228, 216, 0.12);
+  --color-border-strong: rgba(233, 228, 216, 0.24);
 
+  /* Bone type. Faint text is 5.5:1 on the ground, dim 9:1, so small labels pass AA. */
   --color-text: #e9e4d8;
-  --color-text-dim: rgba(233, 228, 216, 0.68);
-  --color-text-faint: rgba(233, 228, 216, 0.42);
+  --color-text-dim: rgba(233, 228, 216, 0.76);
+  --color-text-faint: rgba(233, 228, 216, 0.58);
 
-  --accent-green: #6b7f6a;   
-  --accent-purple: #7c6a5a;  
-  --accent-blue: #4f6b73;    
-  --accent-pink: #8a7050;    
-  --accent-yellow: #a8926a;  
+  /* One desaturated accent per rite, same lightness and chroma, hues spread warm to cool. */
+  --accent-ember: #dba569;
+  --accent-sage: #85b996;
+  --accent-teal: #6fb1be;
+  --accent-green: #85b996;
+  --accent-purple: #c797cf;
+  --accent-blue: #6fb1be;
+  --accent-pink: #cf6963;
+  --accent-yellow: #e5d183;
 
-  --gradient-primary: linear-gradient(135deg, #4f6b73, #6b7f6a);
+  --mark-x: #eab26b;
+  --mark-o: #65c1cf;
+
+  --gradient-primary: linear-gradient(135deg, #6fb1be, #85b996);
   --gradient-hero: linear-gradient(160deg, #23201b, #10161a 60%, #08090a);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
 
-  --font-display: "Cormorant Garamond", "EB Garamond", serif;
-  --font-body: "EB Garamond", "Inter", serif;
+  --font-display: "Cormorant Garamond", "EB Garamond", Georgia, serif;
+  --font-body: "EB Garamond", Georgia, serif;
 
-  --shadow-glow-green: 0 20px 44px rgba(107, 127, 106, 0.18);
-  --shadow-glow-purple: 0 20px 44px rgba(124, 106, 90, 0.22);
-  --shadow-glow-blue: 0 20px 44px rgba(79, 107, 115, 0.22);
+  /* Spacing scale (4px base) and page rhythm. */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --gutter: clamp(20px, 6vw, 96px);
+  --tap: 48px;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  --shadow-glow-green: 0 20px 44px rgba(133, 185, 150, 0.14);
+  --shadow-glow-purple: 0 20px 44px rgba(219, 165, 105, 0.16);
+  --shadow-glow-blue: 0 20px 44px rgba(111, 177, 190, 0.18);
 }

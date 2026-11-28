@@ -73,6 +73,14 @@ export class LifeEngine extends GameEngine<LifeState> {
     this.emit();
   }
 
+  /** Sets a cell to a given state (used by drag painting). */
+  public setCell(row: number, col: number, value: 0 | 1): void {
+    if (row < 0 || row >= this.rows || col < 0 || col >= this.cols) return;
+    if (this.grid[row][col] === value) return;
+    this.grid[row][col] = value;
+    this.emit();
+  }
+
   public randomize(density = 0.45): void {
     this.grid = this.grid.map((row) => row.map(() => (Math.random() < density ? 1 : 0)));
     this.generation = 0;
