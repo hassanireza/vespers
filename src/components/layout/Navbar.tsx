@@ -11,7 +11,7 @@ export function Navbar(): ReactElement {
       </Link>
 
       <div className="nav-links">
-        <Link to="/#games">The Rites</Link>
+        <Link to="/#games">Rites</Link>
         <Link to="/#about">About</Link>
         <a
           className="nav-github"
