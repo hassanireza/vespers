@@ -1,44 +1,64 @@
 .game-page-header {
-  padding-top: 40px;
-  padding-bottom: 24px;
+  padding-top: var(--space-5);
+  padding-bottom: var(--space-2);
 }
 
 .back-link {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4) 0 var(--space-3);
   text-decoration: none;
   color: var(--color-text-dim);
-  font-size: 0.82rem;
+  font-size: 0.9rem;
   letter-spacing: 0.5px;
-  padding: 10px 18px;
   border-radius: var(--radius-md);
   background: var(--color-surface);
   border: 1px solid var(--color-border);
-  transition: 0.3s;
+  transition: color 0.25s, background 0.25s;
 }
 
-.back-link:hover {
-  color: var(--color-text);
+.back-link:active {
   background: var(--color-surface-strong);
 }
 
+@media (hover: hover) {
+  .back-link:hover {
+    color: var(--color-text);
+    background: var(--color-surface-strong);
+  }
+}
+
 .game-page-title {
-  margin-top: 32px;
+  margin-top: var(--space-5);
 }
 
 .game-page-category {
+  display: block;
   color: var(--color-text-faint);
   letter-spacing: 2.5px;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   text-transform: uppercase;
 }
 
 .game-page-title h1 {
-  margin-top: 14px;
+  margin-top: var(--space-2);
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
-  font-size: clamp(2.2rem, 5.5vw, 3.6rem);
+  font-size: clamp(2.2rem, 8vw, 3.6rem);
+  line-height: 1.05;
   color: var(--color-text);
+}
+
+@media (min-width: 901px) {
+  .game-page-header {
+    padding-top: var(--space-6);
+    padding-bottom: var(--space-3);
+  }
+
+  .game-page-title {
+    margin-top: var(--space-6);
+  }
 }
