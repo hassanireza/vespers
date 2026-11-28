@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { PointerEvent } from "react";
 import { GamePageHeader } from "../components/games/GamePageHeader";
 import { LifeEngine, type LifePattern, type LifeState } from "../engine/LifeEngine";
 import "./NeuralGridPage.css";
@@ -20,8 +21,8 @@ function computeGridDimensions(): { rows: number; cols: number; cellSize: number
   const isMobile = window.innerWidth < 768;
   const cellSize = isMobile ? MOBILE_CELL_SIZE : DESKTOP_CELL_SIZE;
 
-  const availableWidth = Math.min(window.innerWidth - 80, 1000);
-  const availableHeight = window.innerHeight - 420;
+  const availableWidth = Math.min(window.innerWidth - 2 * 20 - 22, 1000);
+  const availableHeight = Math.min(window.innerHeight - 380, isMobile ? 420 : 560);
 
   const cols = Math.min(
     MAX_COLS,
@@ -59,13 +60,51 @@ export function NeuralGridPage(): ReactElement {
     };
   }, [engine]);
 
+  // Drag to paint: the first cell touched decides whether the stroke draws or erases.
+  const paint = useRef<{ id: number; value: 0 | 1; last: string } | null>(null);
+
+  const cellAt = (x: number, y: number): { r: number; c: number } | null => {
+    const el = document.elementFromPoint(x, y);
+    const target = el instanceof HTMLElement ? el.closest<HTMLElement>("[data-r]") : null;
+    if (!target) return null;
+    return { r: Number(target.dataset.r), c: Number(target.dataset.c) };
+  };
+
+  const applyPaint = (x: number, y: number): void => {
+    const p = paint.current;
+    if (!p) return;
+    const hit = cellAt(x, y);
+    if (!hit) return;
+    const key = `${hit.r}:${hit.c}`;
+    if (key === p.last) return;
+    p.last = key;
+    engine.setCell(hit.r, hit.c, p.value);
+  };
+
+  const onGridDown = (e: PointerEvent<HTMLDivElement>): void => {
+    const hit = cellAt(e.clientX, e.clientY);
+    if (!hit) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    const value: 0 | 1 = state.grid[hit.r]?.[hit.c] ? 0 : 1;
+    paint.current = { id: e.pointerId, value, last: "" };
+    applyPaint(e.clientX, e.clientY);
+  };
+
+  const onGridMove = (e: PointerEvent<HTMLDivElement>): void => {
+    if (paint.current?.id === e.pointerId) applyPaint(e.clientX, e.clientY);
+  };
+
+  const endPaint = (): void => {
+    paint.current = null;
+  };
+
   const cellSizeVar = { "--cell-size": `${dimensions.cellSize}px` } as React.CSSProperties;
 
   return (
     <>
       <GamePageHeader title="Abyssal Bloom" category="Rite III: Shedding" />
 
-      <section className="grid-layout container">
+      <section className="game-layout container grid-layout">
         <div className="grid-stage">
           <div className="life-grid-scroll">
             <div
@@ -75,17 +114,20 @@ export function NeuralGridPage(): ReactElement {
                 gridTemplateColumns: `repeat(${dimensions.cols}, var(--cell-size))`,
                 gridTemplateRows: `repeat(${dimensions.rows}, var(--cell-size))`,
               }}
-              role="grid"
-              aria-label="Cellular automaton board"
+              role="group"
+              aria-label="Cellular automaton board. Tap or drag to place and remove cells."
+              onPointerDown={onGridDown}
+              onPointerMove={onGridMove}
+              onPointerUp={endPaint}
+              onPointerCancel={endPaint}
             >
               {state.grid.map((row, r) =>
                 row.map((cell, c) => (
-                  <button
+                  <span
                     key={`${r}-${c}`}
-                    type="button"
+                    data-r={r}
+                    data-c={c}
                     className={`life-cell${cell ? " life-cell-alive" : ""}`}
-                    onClick={() => engine.toggleCell(r, c)}
-                    aria-label={`Cell row ${r + 1} column ${c + 1}${cell ? ", alive" : ", dead"}`}
                   />
                 )),
               )}
@@ -152,7 +194,7 @@ export function NeuralGridPage(): ReactElement {
             <p>
               Any live cell with two or three neighbours survives. Any dead cell with
               exactly three live neighbours becomes alive. Every other cell dies or stays
-              empty. Click any cell to toggle it, even while the simulation is running.
+              empty. Tap or drag across cells to place or erase them, even while the simulation is running.
             </p>
           </div>
         </aside>

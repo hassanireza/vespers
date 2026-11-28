@@ -1,7 +1,9 @@
 import type { ReactElement } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { GamePageHeader } from "../components/games/GamePageHeader";
+import { Mark } from "../components/games/Marks";
 import { TicTacToeEngine, type Difficulty, type TicTacToeState } from "../engine/TicTacToeEngine";
+import "../components/games/Marks.css";
 import "./TicTacToePage.css";
 
 const DIFFICULTIES: { value: Difficulty; label: string }[] = [
@@ -12,7 +14,7 @@ const DIFFICULTIES: { value: Difficulty; label: string }[] = [
 
 export function TicTacToePage(): ReactElement {
   const engine = useMemo(() => new TicTacToeEngine(), []);
-  const [state, setState] = useState<TicTacToeState>(engine.getState());
+  const [state, setState] = useState<TicTacToeState>(() => engine.getState());
 
   useEffect(() => {
     const unsubscribe = engine.subscribe(setState);
@@ -24,33 +26,45 @@ export function TicTacToePage(): ReactElement {
   }, [engine]);
 
   const statusText = (() => {
-    if (state.winner === "draw") return "Tie Game!";
-    if (state.winner === state.human) return "You Win!";
-    if (state.winner === state.ai) return "You Lose.";
-    return state.turn === state.human ? "Your turn" : "Thinking...";
+    if (state.winner === "draw") return "A held pact. Tie game.";
+    if (state.winner === state.human) return "You win.";
+    if (state.winner === state.ai) return "The engine wins.";
+    return state.turn === state.human ? "Your turn" : "Thinking…";
   })();
 
   return (
     <>
       <GamePageHeader title="Covenant" category="Rite II: Communion" />
 
-      <section className="ttt-layout container">
+      <section className="game-layout container ttt-layout">
         <div className="ttt-stage">
-          <div className={`ttt-status${state.winner ? " ttt-status-final" : ""}`}>{statusText}</div>
+          <div className="ttt-legend" aria-label="You play O. The engine plays X.">
+            <span>
+              <Mark mark="O" /> You
+            </span>
+            <span>
+              <Mark mark="X" /> Engine
+            </span>
+          </div>
 
-          <div className="ttt-board">
+          <div className={`ttt-status${state.winner ? " ttt-status-final" : ""}`} role="status" aria-live="polite">
+            {statusText}
+          </div>
+
+          <div className="ttt-board" role="group" aria-label="Tic tac toe board">
             {state.board.map((cell, index) => {
               const isWinning = state.winningLine?.includes(index) ?? false;
+              const playable = !cell && !state.winner && state.turn === state.human;
               return (
                 <button
                   key={index}
                   type="button"
-                  className={`ttt-cell${cell ? ` ttt-${cell.toLowerCase()}` : ""}${isWinning ? " ttt-winning" : ""}`}
+                  className={`ttt-cell${isWinning ? " ttt-winning" : ""}`}
                   onClick={() => engine.playHumanMove(index)}
-                  disabled={!!cell || !!state.winner || state.turn !== state.human}
-                  aria-label={`Cell ${index + 1}${cell ? `, ${cell}` : ", empty"}`}
+                  disabled={!playable}
+                  aria-label={`Row ${Math.floor(index / 3) + 1}, column ${(index % 3) + 1}, ${cell ? (cell === state.human ? "your O" : "engine X") : "empty"}`}
                 >
-                  {cell}
+                  {cell ? <Mark mark={cell} className="is-drawn" /> : <Mark mark={state.human} className="ttt-ghost" />}
                 </button>
               );
             })}
@@ -65,7 +79,7 @@ export function TicTacToePage(): ReactElement {
 
         <aside className="ttt-panel">
           <div className="stat-card">
-            <span>Scoreboard</span>
+            <span className="stat-label">Scoreboard</span>
             <div className="scoreboard">
               <div>
                 <strong>{state.wins}</strong>
@@ -83,12 +97,14 @@ export function TicTacToePage(): ReactElement {
           </div>
 
           <div className="stat-card">
-            <span>Difficulty</span>
-            <div className="difficulty-group">
+            <span className="stat-label">Difficulty</span>
+            <div className="difficulty-group" role="radiogroup" aria-label="Difficulty">
               {DIFFICULTIES.map((option) => (
                 <button
                   key={option.value}
                   type="button"
+                  role="radio"
+                  aria-checked={state.difficulty === option.value}
                   className={`difficulty-btn${state.difficulty === option.value ? " difficulty-active" : ""}`}
                   onClick={() => engine.setDifficulty(option.value)}
                 >
@@ -101,8 +117,7 @@ export function TicTacToePage(): ReactElement {
           <div className="keybind-help">
             <h4>How it works</h4>
             <p>
-              You play as O, the engine plays as X using a minimax search. On Impossible
-              it always plays optimally and can never be beaten, only tied.
+              You play as O, the engine plays as X using a minimax search. On Impossible it always plays optimally and can never be beaten, only tied.
             </p>
           </div>
         </aside>
