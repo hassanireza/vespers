@@ -14,11 +14,11 @@ export function GamePageHeader({ title, category, children }: GamePageHeaderProp
 
   return (
     <header className="game-page-header container">
-      <Link to="/#games" className="back-link">
+      <Link to="/#games" className="back-link" aria-label="Back to Library">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
         </svg>
-        Back to Library
+        <span className="back-label">Back to Library</span>
       </Link>
 
       <div className="game-page-title">

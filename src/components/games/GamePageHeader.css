@@ -62,3 +62,45 @@
     margin-top: var(--space-6);
   }
 }
+
+/* Phones: back button and title share one row so the play surface and its controls fit the first screen. */
+@media (max-width: 640px) {
+  .game-page-header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-3);
+    padding-top: var(--space-3);
+    padding-bottom: var(--space-3);
+  }
+
+  .back-link {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+
+  .back-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .game-page-title {
+    margin-top: 0;
+    min-width: 0;
+  }
+
+  .game-page-category {
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+  }
+
+  .game-page-title h1 {
+    margin-top: 2px;
+    font-size: 1.8rem;
+  }
+}
