@@ -3,7 +3,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: var(--space-4);
+  gap: 12px;
   width: 100%;
 }
 
@@ -68,40 +68,50 @@
 }
 
 /* ------------------------------ side readouts ------------------------------ */
+/* The column is given the board's exact height; the Next card absorbs the slack so both bottoms line up. */
 .rq-side {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
 }
 
-.rq-readout,
+.rq-readouts,
 .rq-slot {
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-sm);
-  padding: 8px 10px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
   min-width: 0;
-  line-height: 1.2;
 }
 
-.rq-readout span,
+.rq-readouts {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+}
+
+.rq-readouts div {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.rq-readouts dt,
 .rq-slot span {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   letter-spacing: 1.6px;
   text-transform: uppercase;
   color: var(--color-text-faint);
 }
 
-.rq-readout strong {
+.rq-readouts dd {
   font-family: var(--font-display);
   font-style: italic;
   font-weight: 600;
-  font-size: 1.35rem;
+  font-size: 1.3rem;
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
   overflow: hidden;
@@ -109,12 +119,26 @@
 }
 
 .rq-slot {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
+  line-height: 1.2;
 }
 
 .rq-slot span {
   align-self: flex-start;
+}
+
+.rq-slot-next {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.rq-slot-next canvas {
+  margin-block: auto;
 }
 
 .rq-slot canvas {
@@ -122,6 +146,7 @@
 }
 
 .rq-flow {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -156,13 +181,14 @@
 .rq-controls {
   display: none;
   width: 100%;
-  max-width: 420px;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  max-width: 440px;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .rq-controls button {
-  height: 52px;
+  height: 48px;
+  padding: 0;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-strong);
   background: var(--color-surface-strong);
@@ -174,6 +200,13 @@
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
+}
+
+.rq-controls svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin: 0;
 }
 
 .rq-controls button:active:not(:disabled) {
@@ -293,8 +326,3 @@
   border-color: var(--color-text-dim);
 }
 
-@media (max-width: 380px) {
-  .rq-readout strong {
-    font-size: 1.15rem;
-  }
-}

@@ -9,9 +9,11 @@ import { useHoldRepeat } from "./tetris/useHoldRepeat";
 import "./NeonBlocksPage.css";
 
 const MAX_CELL = 32;
-const MIN_CELL = 16;
+const MIN_CELL = 18;
 const SIDE_W = 104;
 const GAP = 14;
+const CONTROLS_H = 48 + 12;
+const BOTTOM_PAD = 16;
 
 const FLOW_LABEL: Record<FlowState, string> = {
   flow: "In flow",
@@ -27,13 +29,15 @@ function Icon({ d }: { d: string }): ReactElement {
   );
 }
 
+/* Every glyph is drawn symmetrically about (12, 12) so it sits dead centre in its button. */
 const ICONS = {
-  left: "M15 6l-6 6 6 6",
-  right: "M9 6l6 6-6 6",
-  rotate: "M4 12a8 8 0 1 1 2.7 6M4 12V6M4 12h6",
+  left: "M14.5 6l-6 6 6 6",
+  right: "M9.5 6l6 6-6 6",
+  rotate: "M20 12a8 8 0 1 1-2.34-5.66L20 8.7M20 4v4.7h-4.7",
   down: "M12 5v14M6 13l6 6 6-6",
-  drop: "M12 3v11M7 10l5 5 5-5M5 20h14",
-  hold: "M5 8h14M5 12h14M5 16h9",
+  drop: "M12 4v10M7 10l5 5 5-5M6 20h12",
+  hold: "M7 8h11l-3-3.5M17 16H6l3 3.5",
+  pause: "M9 6v12M15 6v12",
 };
 
 export function NeonBlocksPage(): ReactElement {
@@ -72,25 +76,46 @@ export function NeonBlocksPage(): ReactElement {
     return () => document.removeEventListener("visibilitychange", onHide);
   }, [engine]);
 
-  /* Size the board in whole pixels from the room that exists: width first, then screen height. */
+  /*
+   * Size the board once, in whole pixels, from the room that really exists. It is re-measured only when the
+   * width changes (rotation, split view) so it can never resize mid-game. On phones the browser toolbar changes
+   * innerHeight as you touch the page, so height-only changes are ignored there. On desktop they are honoured.
+   */
   useLayoutEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    let lastWidth = -1;
+
     const measure = (): void => {
       const w = stage.clientWidth;
       const wide = window.innerWidth > 900;
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      const reserved = wide ? 32 : CONTROLS_H + BOTTOM_PAD;
+      const maxH = window.innerHeight - top - reserved;
       const boardW = w - SIDE_W - GAP;
-      const maxH = wide ? window.innerHeight - 120 : Math.max(380, window.innerHeight - 300);
       const next = Math.floor(Math.min(boardW / TETRIS_COLS, maxH / TETRIS_ROWS, MAX_CELL));
       setCell(Math.max(MIN_CELL, next));
+      lastWidth = w;
     };
+
     measure();
-    const ro = new ResizeObserver(measure);
+    void document.fonts?.ready.then(measure);
+
+    const ro = new ResizeObserver(() => {
+      if (stage.clientWidth !== lastWidth) measure();
+    });
     ro.observe(stage);
-    window.addEventListener("resize", measure);
+
+    const onResize = (): void => {
+      if (!coarse || stage.clientWidth !== lastWidth) measure();
+    };
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", measure);
     return () => {
       ro.disconnect();
-      window.removeEventListener("resize", measure);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", measure);
     };
   }, []);
 
@@ -98,7 +123,7 @@ export function NeonBlocksPage(): ReactElement {
     if (canvasRef.current) drawBoard(canvasRef.current, state, cell, ghost);
   }, [state, cell, ghost]);
 
-  const previewCell = Math.max(12, Math.min(18, Math.floor(cell * 0.62)));
+  const previewCell = Math.max(10, Math.min(14, Math.floor(cell * 0.5)));
   useEffect(() => {
     if (nextRef.current) drawPieces(nextRef.current, state.queue, previewCell, 3);
     if (holdRef.current) drawPieces(holdRef.current, state.hold ? [state.hold] : [], previewCell, 1, !state.canHold);
@@ -230,20 +255,22 @@ export function NeonBlocksPage(): ReactElement {
               ) : null}
             </div>
 
-            <div className="rq-side" style={{ width: SIDE_W }}>
-              <div className="rq-readout">
-                <span>Score</span>
-                <strong>{state.score}</strong>
-              </div>
-              <div className="rq-readout">
-                <span>Lines</span>
-                <strong>{state.lines}</strong>
-              </div>
-              <div className="rq-readout">
-                <span>Level</span>
-                <strong>{state.level}</strong>
-              </div>
-              <div className="rq-slot">
+            <div className="rq-side" style={{ height: cell * TETRIS_ROWS + 2, width: SIDE_W }}>
+              <dl className="rq-readouts">
+                <div>
+                  <dt>Score</dt>
+                  <dd>{state.score}</dd>
+                </div>
+                <div>
+                  <dt>Lines</dt>
+                  <dd>{state.lines}</dd>
+                </div>
+                <div>
+                  <dt>Level</dt>
+                  <dd>{state.level}</dd>
+                </div>
+              </dl>
+              <div className="rq-slot rq-slot-next">
                 <span>Next</span>
                 <canvas ref={nextRef} aria-label="Upcoming pieces" />
               </div>
@@ -276,6 +303,9 @@ export function NeonBlocksPage(): ReactElement {
             </button>
             <button type="button" aria-label="Hold piece" onClick={() => engine.holdPiece()} disabled={!state.canHold}>
               <Icon d={ICONS.hold} />
+            </button>
+            <button type="button" aria-label={state.paused ? "Resume" : "Pause"} onClick={() => engine.togglePause()}>
+              <Icon d={ICONS.pause} />
             </button>
           </div>
         </div>
